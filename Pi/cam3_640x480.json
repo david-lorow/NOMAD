@@ -3,6 +3,7 @@
   "image_width": 640,
   "image_height": 480,
   "sensor_mode": [2304, 1296, 10],
+  "zoom": 2,
   "fx": 626.984,
   "fy": 626.984,
   "cx": 319.5,

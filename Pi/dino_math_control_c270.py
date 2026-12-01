@@ -223,7 +223,7 @@ class ControlView(geometry.GeometryView):
         elif not depth_valid:
             self.pause("Waiting for measurable width")
         elif measurement.z <= STOP_DISTANCE_M:
-            self.stop("Reached 0.20 m")
+            self.stop(f"Stopped: measured {measurement.z:.2f} m, {measurement.width:.0f} px wide")
         elif captured_at + self.max_frame_age > perf_counter():
             self.status = "Following target"
             self.motor.request(Speed.CRAWL, captured_at + self.max_frame_age)

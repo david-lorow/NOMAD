@@ -10,6 +10,8 @@ Set camera_backend to "picamera2" for a CSI camera. Optional sensor_mode is
 [sensor width, sensor height, bit depth]. Optional lens_position sets fixed
 focus in dioptres. Picamera2 uses continuous autofocus when it is supported
 and lens_position is omitted. Optional camera_device selects a V4L2 device path.
+Optional zoom (1 to 4) crops the center before DINO, so smaller or farther
+targets cover more patches, at the cost of a narrower view.
 """
 
 import argparse
@@ -64,8 +66,11 @@ class Configuration:
     sensor_mode: tuple[int, int, int] | None = None
     lens_position: float | None = None
     camera_device: str | None = None
+    zoom: float = 1
 
     def __post_init__(self):
+        if type(self.zoom) not in (int, float) or not 1 <= self.zoom <= 4:
+            raise ValueError("zoom must be a number from 1 to 4")
         size = (self.image_width, self.image_height)
         if any(n is not None for n in size) and any(type(n) is not int or n <= 0 for n in size):
             raise ValueError("Supply image_width and image_height together as positive integers")
@@ -107,11 +112,17 @@ class Configuration:
     def capture_size(self):
         return (640, 480) if self.image_width is None else (self.image_width, self.image_height)
 
+    def crop_box(self, width, height):
+        """Return left, top and side of the centered square that DINO sees."""
+        square = min(width, height)
+        side = round(square / self.zoom)
+        inset = (square - side) // 2
+        return (width - square) // 2 + inset, (height - square) // 2 + inset, side
+
     def worker_settings(self, threshold):
-        width, height = self.capture_size
-        side = min(width, height)
-        left, top = (width - side) // 2, (height - side) // 2
-        return (self.fx or 0, self.fy or 0,
+        # Cropping moves the principal point. Focal lengths stay in camera pixels.
+        left, top, _ = self.crop_box(*self.capture_size)
+        return(self.fx or 0, self.fy or 0,
                 0 if self.cx is None else self.cx - left, 0 if self.cy is None else self.cy - top,
                 self.target_width or 0, self.wheelbase or 0, self.camera_forward or 0,
                 self.camera_right, self.yaw, self.pitch, self.roll, threshold)
@@ -343,11 +354,12 @@ def latest_camera_frames(read_frame, config):
             stop.set()
 
 
-def submit_frame(reading, dino_worker, remap):
+def submit_frame(reading, dino_worker, remap, config):
     frame, captured_at = reading
     if remap is not None:
         frame = cv2.remap(frame, *remap, interpolation=cv2.INTER_LINEAR)
-    view = np.ascontiguousarray(dino.center_square(frame))
+    left, top, side = config.crop_box(*frame.shape[:2][::-1])
+    view = np.ascontiguousarray(frame[top:top + side, left:left + side])
     return dino.PendingFrame(view, captured_at, dino_worker.submit(dino.predict_in_worker, view))
 
 
@@ -550,7 +562,7 @@ def show_feed(writer, config, get_latest_frame, submit_geometry, inference_setti
             if pending_frame is None and started.done():
                 started.result()
                 if reading is not None and reading is not last_reading:
-                    pending_frame = submit_frame(reading, inference, remap)
+                    pending_frame = submit_frame(reading, inference, remap, config)
                     last_reading = reading
 
             if request is not None and request.result.done():
