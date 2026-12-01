@@ -1,0 +1,13 @@
+{
+  "camera_backend": "picamera2",
+  "image_width": 640,
+  "image_height": 480,
+  "sensor_mode": [2304, 1296, 10],
+  "fx": 626.984,
+  "fy": 626.984,
+  "cx": 319.5,
+  "cy": 239.5,
+  "target_width": 0.0254,
+  "wheelbase": 0.29845,
+  "camera_forward": 0.0508
+}

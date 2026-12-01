@@ -17,10 +17,12 @@ class Direction(IntEnum):
     LEFT_MAX = 1111
 
 class Speed(IntEnum):
-    FORWARD_MED = 1545
     FORWARD_MAX = 1605
+    FORWARD_MED = 1545
+    CRAWL = 1540
     STOP = 1515
     REVERSE = 1425
+    
 
 #Get user input
 def speed_select(user: str) -> Speed:
@@ -83,5 +85,4 @@ except KeyboardInterrupt:
 finally:
     spi.close()
         
-
 

@@ -1,0 +1,16 @@
+{
+  "image_width": 640,
+  "image_height": 480,
+  "fx": 822.317,
+  "fy": 822.317,
+  "cx": 319.495,
+  "cy": 242.502,
+  "distortion": [-0.0449369, 1.17277, 0.0, 0.0, -3.63244],
+  "target_width": 0.0254,
+  "wheelbase": 0.29845,
+  "camera_forward": 0.33655,
+  "camera_right": 0.0,
+  "yaw": 0.0,
+  "pitch": 0.0,
+  "roll": 0.0
+}
