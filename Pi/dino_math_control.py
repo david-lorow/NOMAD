@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from enum import IntEnum
 import json
-from math import inf, isfinite
+from math import isfinite
 from pathlib import Path
 import struct
 import sys
@@ -20,7 +20,7 @@ import dino_only_depth as dino
 
 
 STOP_DISTANCE_M = 0.20
-MAX_FRAME_AGE_S = inf
+MAX_FRAME_AGE_S = 0.75
 TARGET_LOSS_FRAMES = 3
 MANUAL_HOLD_S = 0.40
 SPI_INTERVAL_S = 0.02
@@ -302,8 +302,8 @@ def run(*, config=None, record=False, max_frame_age=MAX_FRAME_AGE_S, threshold=d
         model_size=dino.MODEL_SIZE):
     if config is None:
         config = geometry.Configuration(**json.loads(DEFAULT_CONFIG.read_text()))
-    if not max_frame_age > 0:
-        raise ValueError("max_frame_age must be positive")
+    if not isfinite(max_frame_age) or max_frame_age <= 0:
+        raise ValueError("max_frame_age must be positive and finite")
     preview_reason = None
     if config.fx is None:
         preview_reason = "Camera calibration required"
@@ -319,7 +319,7 @@ def main():
                         help="Camera profile (default: cam3_640x480.json).")
     parser.add_argument("--record", action="store_true", help=f"Save the preview to {ControlView.recording}.")
     parser.add_argument("--max-frame-age", type=float, default=MAX_FRAME_AGE_S,
-                        help="Optional maximum frame age in seconds for automatic motion. Defaults to no limit.")
+                        help="Maximum age in seconds for automatic motion (default: %(default)s).")
     parser.add_argument("--threshold", type=float, default=dino.MIN_SIMILARITY,
                         help="Cosine similarity threshold for the mask (default: %(default)s).")
     dino.add_model_size_argument(parser)

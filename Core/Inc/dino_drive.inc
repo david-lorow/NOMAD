@@ -22,8 +22,10 @@ enum {
     DINO_CRAWL = 1540U,
     DINO_FORWARD = 1545U,
     DINO_MAX = 1605U,
+    /* Crawl pulses the throttle, one frame per 20 ms TIM3 period: 80 ms on in
+     * every 900 ms. Raise TOTAL_FRAMES to go slower. */
     DINO_CRAWL_ON_FRAMES = 4U,
-    DINO_CRAWL_TOTAL_FRAMES = 15U,
+    DINO_CRAWL_TOTAL_FRAMES = 45U,
     DINO_RAMP_STEP_US = 30U,
     DINO_SPI_TIMEOUT_MS = 250U
 };
@@ -111,15 +113,25 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
     static uint32_t crawl_frame;
     uint32_t pwm = dino_current_pwm;
     const uint32_t target = dino_requested_pwm;
-    if (target == DINO_NEUTRAL || dino_spi_error ||
-        (uint32_t)(HAL_GetTick() - dino_last_command_ms) >= DINO_SPI_TIMEOUT_MS) {
+    const bool stopped = target == DINO_NEUTRAL || dino_spi_error ||
+        (uint32_t)(HAL_GetTick() - dino_last_command_ms) >= DINO_SPI_TIMEOUT_MS;
+    const bool crawling = !stopped && target == DINO_CRAWL;
+
+    /* An interrupted crawl cycle still runs out its off time, so brief stops
+     * from the Pi cannot restart the burst early and speed the car up. */
+    if (!crawling && crawl_frame != 0U) {
+        if (crawl_frame < DINO_CRAWL_ON_FRAMES) {
+            crawl_frame = DINO_CRAWL_ON_FRAMES;
+        }
+        crawl_frame = (crawl_frame + 1U) % DINO_CRAWL_TOTAL_FRAMES;
+    }
+
+    if (stopped) {
         pwm = DINO_NEUTRAL;
-        crawl_frame = 0U;
-    } else if (target == DINO_CRAWL) {
+    } else if (crawling) {
         pwm = crawl_frame < DINO_CRAWL_ON_FRAMES ? DINO_CRAWL : DINO_NEUTRAL;
         crawl_frame = (crawl_frame + 1U) % DINO_CRAWL_TOTAL_FRAMES;
     } else {
-        crawl_frame = 0U;
         if (pwm < target) {
             pwm += target - pwm < DINO_RAMP_STEP_US ? target - pwm : DINO_RAMP_STEP_US;
         } else if (pwm > target) {
